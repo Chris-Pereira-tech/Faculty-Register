@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import type { AssociationNature, FacultyRecord } from '../types';
+import { useLiveQuery } from 'dexie-react-hooks';
+import type { AssociationNature, FacultyDocument, FacultyRecord } from '../types';
 import { db } from '../db';
 import { exportToExcel } from '../export';
 import { printRecords } from '../print';
@@ -7,7 +8,10 @@ import { normalizeDepartment } from '../departmentUtils';
 import { normalizeDesignation } from '../designationUtils';
 import { formatDegree, isPhdDegree } from '../degreeUtils';
 import { getAcademicYearBounds, wasOnStaffDuringAcademicYear } from '../dateUtils';
+import { computeDocumentSummary, deleteDocumentsForFaculty } from '../documentUtils';
 import StatusStamp from './StatusStamp';
+import FacultyProfileDialog from './FacultyProfileDialog';
+import FacultyDocumentsDialog from './FacultyDocumentsDialog';
 
 type SortKey = 'facultyName' | 'alliedDepartment' | 'dateOfJoiningInstitution' | 'presentDesignation';
 type ColumnId =
@@ -126,7 +130,7 @@ export default function FacultyTable({
   initialFilters,
 }: {
   records: FacultyRecord[];
-  onEdit: (rec: FacultyRecord) => void;
+  onEdit: (rec: FacultyRecord, subTab?: 'details' | 'documents') => void;
   initialFilters?: {
     department?: string;
     designation?: string;
@@ -147,6 +151,24 @@ export default function FacultyTable({
   const [columnOrder, setColumnOrder] = useState<ColumnId[]>(loadColumnOrder);
   const [dragColId, setDragColId] = useState<ColumnId | null>(null);
   const [dragOverColId, setDragOverColId] = useState<ColumnId | null>(null);
+  const [profileRecord, setProfileRecord] = useState<FacultyRecord | null>(null);
+  const [docsRecord, setDocsRecord] = useState<FacultyRecord | null>(null);
+
+  const rawAllDocs = useLiveQuery(
+    async (): Promise<FacultyDocument[]> => db.documents.toArray(),
+    []
+  );
+
+  const docsByFacultyId = useMemo(() => {
+    const map = new Map<number, FacultyDocument[]>();
+    if (!rawAllDocs) return map;
+    for (const d of rawAllDocs) {
+      const list = map.get(d.facultyId) ?? [];
+      list.push(d);
+      map.set(d.facultyId, list);
+    }
+    return map;
+  }, [rawAllDocs]);
 
   useEffect(() => {
     if (initialFilters) {
@@ -174,7 +196,11 @@ export default function FacultyTable({
       rows = rows.filter((r) => normalizeDepartment(r.alliedDepartment) === departmentFilter);
     }
     if (designationFilter !== 'All') {
-      rows = rows.filter((r) => normalizeDesignation(r.presentDesignation) === designationFilter);
+      if (designationFilter === 'Unspecified') {
+        rows = rows.filter((r) => !normalizeDesignation(r.presentDesignation));
+      } else {
+        rows = rows.filter((r) => normalizeDesignation(r.presentDesignation) === designationFilter);
+      }
     }
     if (academicYearFilter !== 'All') {
       const startYear = Number(academicYearFilter);
@@ -240,8 +266,16 @@ export default function FacultyTable({
   }, [records]);
 
   const designationOptions = useMemo(() => {
-    const set = new Set(records.map((r) => normalizeDesignation(r.presentDesignation)).filter(Boolean));
-    return [...set].sort((a, b) => a.localeCompare(b));
+    const set = new Set<string>();
+    let hasUnspecified = false;
+    for (const r of records) {
+      const norm = normalizeDesignation(r.presentDesignation);
+      if (norm) set.add(norm);
+      else hasUnspecified = true;
+    }
+    const list = [...set].sort((a, b) => a.localeCompare(b));
+    if (hasUnspecified) list.push('Unspecified');
+    return list;
   }, [records]);
 
   // Reset a filter if its selected value no longer exists in the data
@@ -323,6 +357,7 @@ export default function FacultyTable({
     const label = ids.length === 1 ? '1 record' : `${ids.length} records`;
     if (!confirm(`Remove ${label} from the register? This can't be undone.`)) return;
     await db.faculty.bulkDelete(ids);
+    await deleteDocumentsForFaculty(ids);
     setSelected(new Set());
   }
 
@@ -339,6 +374,7 @@ export default function FacultyTable({
     if (rec.id == null) return;
     if (!confirm(`Remove ${rec.facultyName} from the register? This can't be undone.`)) return;
     await db.faculty.delete(rec.id);
+    await deleteDocumentsForFaculty([rec.id]);
   }
 
   function handleColDrop(targetId: ColumnId) {
@@ -626,11 +662,36 @@ export default function FacultyTable({
                 </td>
                 {orderedColumns.map((col) => (
                   <td key={col.id} className={col.cellClassName}>
-                    {col.render(rec)}
+                    {col.id === 'name' ? (
+                      <button
+                        type="button"
+                        className="profile-link-btn"
+                        onClick={() => setProfileRecord(rec)}
+                        title={`View profile & documents for ${rec.facultyName}`}
+                      >
+                        {rec.facultyName}
+                      </button>
+                    ) : (
+                      col.render(rec)
+                    )}
                   </td>
                 ))}
                 <td>
                   <div className="row-actions">
+                    <button
+                      type="button"
+                      className="icon-btn docs-btn"
+                      onClick={() => setDocsRecord(rec)}
+                      title="Open submitted/pending documents panel"
+                    >
+                      {(() => {
+                        const s = computeDocumentSummary(
+                          rec.id != null ? docsByFacultyId.get(rec.id) ?? [] : [],
+                          rec.promotionLetterCount
+                        );
+                        return `Docs (${s.totalSubmitted}/${s.totalExpected})`;
+                      })()}
+                    </button>
                     <button className="icon-btn" onClick={() => onEdit(rec)}>
                       Edit
                     </button>
@@ -645,6 +706,28 @@ export default function FacultyTable({
           </tbody>
         </table>
       </div>
+
+      <FacultyProfileDialog
+        record={profileRecord}
+        onClose={() => setProfileRecord(null)}
+        onViewDocuments={(rec) => {
+          setProfileRecord(null);
+          setDocsRecord(rec);
+        }}
+        onEditProfile={(rec, subTab) => {
+          setProfileRecord(null);
+          onEdit(rec, subTab);
+        }}
+      />
+
+      <FacultyDocumentsDialog
+        record={docsRecord}
+        onClose={() => setDocsRecord(null)}
+        onOpenEditTab={(rec) => {
+          setDocsRecord(null);
+          onEdit(rec, 'documents');
+        }}
+      />
     </div>
   );
 }
