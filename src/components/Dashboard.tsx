@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { FacultyRecord } from '../types';
 import { normalizeDepartment } from '../departmentUtils';
-import { normalizeDesignation } from '../designationUtils';
+import { getCadreTier, normalizeDesignation } from '../designationUtils';
 import { isPhdDegree, parseDegree } from '../degreeUtils';
 import { calcExperienceYears } from '../dateUtils';
 
@@ -205,17 +205,21 @@ export default function Dashboard({ records, onNavigateToRegister }: DashboardPr
     let assoc = 0;
     let asst = 0;
     let other = 0;
+    const otherMap = new Map<string, number>();
 
     evalRecords.forEach((r) => {
       const norm = normalizeDesignation(r.presentDesignation);
-      if (norm === 'Associate Professor') {
+      const tier = getCadreTier(norm);
+      if (tier === 'Associate Professor') {
         assoc++;
-      } else if (norm === 'Assistant Professor') {
+      } else if (tier === 'Assistant Professor') {
         asst++;
-      } else if (norm.includes('Professor')) {
+      } else if (tier === 'Professor') {
         prof++;
       } else {
         other++;
+        const label = norm || 'Unspecified';
+        otherMap.set(label, (otherMap.get(label) ?? 0) + 1);
       }
     });
 
@@ -224,8 +228,15 @@ export default function Dashboard({ records, onNavigateToRegister }: DashboardPr
     const assocPct = total > 0 ? Math.round((assoc / total) * 100) : 0;
     const asstPct = total > 0 ? Math.round((asst / total) * 100) : 0;
     const otherPct = total > 0 ? Math.round((other / total) * 100) : 0;
+    const otherDetails = Array.from(otherMap.entries())
+      .map(([name, count]) => ({
+        name,
+        count,
+        pct: total > 0 ? Math.round((count / total) * 100) : 0,
+      }))
+      .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
 
-    return { prof, assoc, asst, other, profPct, assocPct, asstPct, otherPct, total };
+    return { prof, assoc, asst, other, profPct, assocPct, asstPct, otherPct, otherDetails, total };
   }, [evalRecords]);
 
   // Association nature (Regular vs Contract)
@@ -276,6 +287,7 @@ export default function Dashboard({ records, onNavigateToRegister }: DashboardPr
         prof: number;
         assoc: number;
         asst: number;
+        otherDesignations: Map<string, number>;
         regular: number;
         contract: number;
         expSum: number;
@@ -295,6 +307,7 @@ export default function Dashboard({ records, onNavigateToRegister }: DashboardPr
           prof: 0,
           assoc: 0,
           asst: 0,
+          otherDesignations: new Map(),
           regular: 0,
           contract: 0,
           expSum: 0,
@@ -317,9 +330,14 @@ export default function Dashboard({ records, onNavigateToRegister }: DashboardPr
         }
 
         const norm = normalizeDesignation(r.presentDesignation);
-        if (norm === 'Associate Professor') entry.assoc++;
-        else if (norm === 'Assistant Professor') entry.asst++;
-        else if (norm.includes('Professor')) entry.prof++;
+        const tier = getCadreTier(norm);
+        if (tier === 'Associate Professor') entry.assoc++;
+        else if (tier === 'Assistant Professor') entry.asst++;
+        else if (tier === 'Professor') entry.prof++;
+        else {
+          const label = norm || 'Unspecified';
+          entry.otherDesignations.set(label, (entry.otherDesignations.get(label) ?? 0) + 1);
+        }
 
         if (r.associationNature === 'Regular') entry.regular++;
         else entry.contract++;
@@ -337,6 +355,9 @@ export default function Dashboard({ records, onNavigateToRegister }: DashboardPr
       .map(([name, data]) => ({
         name,
         ...data,
+        otherList: Array.from(data.otherDesignations.entries())
+          .map(([label, count]) => ({ label, count }))
+          .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label)),
         avgExp: data.expCount > 0 ? (data.expSum / data.expCount).toFixed(1) : '—',
         evalCount: activeOnly ? data.active : data.total,
         phdPct: (activeOnly ? data.active : data.total) > 0
@@ -864,23 +885,36 @@ export default function Dashboard({ records, onNavigateToRegister }: DashboardPr
               </div>
             </div>
 
-            {cadreStats.other > 0 && (
-              <div className="breakdown-row">
+            {cadreStats.otherDetails.map((item) => (
+              <div
+                key={item.name}
+                className="breakdown-row clickable"
+                onClick={() =>
+                  onNavigateToRegister({
+                    department: selectedDept !== 'All' ? selectedDept : undefined,
+                    designation: item.name,
+                    status: activeOnly ? 'Y' : 'All',
+                  })
+                }
+                role="button"
+                tabIndex={0}
+                title={`Click to view ${item.name} in register`}
+              >
                 <div className="breakdown-label">
                   <span className="legend-dot segment--other" />
-                  <span>Other designations</span>
+                  <span>{item.name}</span>
                 </div>
                 <div className="breakdown-center-bar">
                   <div className="mini-meter-track">
-                    <div className="mini-meter-fill segment--other" style={{ width: `${cadreStats.otherPct}%` }} />
+                    <div className="mini-meter-fill segment--other" style={{ width: `${item.pct}%` }} />
                   </div>
                 </div>
                 <div className="breakdown-stat">
-                  <strong>{cadreStats.other}</strong>
-                  <span className="breakdown-pct">{cadreStats.otherPct}%</span>
+                  <strong>{item.count}</strong>
+                  <span className="breakdown-pct">{item.pct}%</span>
                 </div>
               </div>
-            )}
+            ))}
           </div>
         </div>
       </div>
@@ -1009,7 +1043,12 @@ export default function Dashboard({ records, onNavigateToRegister }: DashboardPr
                     <span className="stamp stamp--blue">{d.pursuing}</span>
                   </td>
                   <td className="mono">
-                    {d.prof}P / {d.assoc}Assoc / {d.asst}Asst
+                    <div>{d.prof}P / {d.assoc}Assoc / {d.asst}Asst</div>
+                    {d.otherList.length > 0 && (
+                      <div className="hint" style={{ fontSize: '12px', marginTop: 2 }}>
+                        {d.otherList.map((o) => `${o.count} ${o.label}`).join(' · ')}
+                      </div>
+                    )}
                   </td>
                   <td>
                     <div className="assoc-badge-group">
