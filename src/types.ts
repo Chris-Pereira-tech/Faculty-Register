@@ -22,6 +22,7 @@ export interface FacultyRecord {
   currentlyAssociated: YesNo;
   dateOfLeaving: string; // ISO date string, only if currentlyAssociated === 'N'
   pursuingPhd?: boolean;
+  promotionLetterCount?: number;
 }
 
 // Official 16-column order kept intact for institutional export; the
@@ -62,9 +63,93 @@ export const DESIGNATION_OPTIONS = [
   'Professor',
   'Associate Professor',
   'Assistant Professor',
-  'Lecturer',
+  'Professor of Practice',
   'Head of Department',
   'Principal',
+  'Vice Principal',
+  'Dean',
+  'Senior Lecturer',
+  'Lecturer',
+  'Teaching Assistant',
   'Visiting Faculty',
   'Adjunct Faculty',
 ];
+
+export type SingleDocumentKey =
+  | 'concol_approval'
+  | 'pan_card'
+  | 'aadhaar_card'
+  | 'be_marksheet'
+  | 'me_marksheet'
+  | 'joining_letter';
+
+export type DocumentKey = SingleDocumentKey | 'promotion_letter';
+
+export interface DocumentDefinition {
+  key: SingleDocumentKey;
+  label: string;
+  shortLabel: string;
+  category: 'Approval & Appointment' | 'Identity' | 'Academic';
+  description: string;
+}
+
+export const DOCUMENT_DEFINITIONS: DocumentDefinition[] = [
+  {
+    key: 'concol_approval',
+    label: 'Concol / University Approval Certificate',
+    shortLabel: 'Concol Approval',
+    category: 'Approval & Appointment',
+    description: 'University concurrence / approval certificate',
+  },
+  {
+    key: 'joining_letter',
+    label: 'Joining Letter',
+    shortLabel: 'Joining Letter',
+    category: 'Approval & Appointment',
+    description: 'Appointment / institutional joining letter',
+  },
+  {
+    key: 'pan_card',
+    label: 'PAN Card',
+    shortLabel: 'PAN Card',
+    category: 'Identity',
+    description: 'Permanent Account Number card copy',
+  },
+  {
+    key: 'aadhaar_card',
+    label: 'Aadhaar Card',
+    shortLabel: 'Aadhaar Card',
+    category: 'Identity',
+    description: 'Aadhaar identity verification document',
+  },
+  {
+    key: 'be_marksheet',
+    label: 'B.E. Passing Certificate / Marksheet',
+    shortLabel: 'B.E. Marksheet',
+    category: 'Academic',
+    description: 'Undergraduate degree passing marksheet or certificate',
+  },
+  {
+    key: 'me_marksheet',
+    label: 'M.E. Passing Certificate / Marksheet',
+    shortLabel: 'M.E. Marksheet',
+    category: 'Academic',
+    description: 'Postgraduate degree passing marksheet or certificate',
+  },
+];
+
+export interface FacultyDocument {
+  id?: number;
+  facultyId: number;
+  docKey: DocumentKey;
+  title: string;
+  promotionIndex?: number; // 1-based slot index when docKey === 'promotion_letter'
+  fileName?: string;
+  mimeType?: string;
+  fileSize?: number;
+  fileData?: Blob;
+  externalUrl?: string;
+  updatedAt: string;
+}
+
+export type DraftFacultyDocument = Omit<FacultyDocument, 'id' | 'facultyId'>;

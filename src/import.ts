@@ -148,6 +148,7 @@ const HEADER_ALIASES: Record<keyof FacultyRecord, string[]> = {
     'passing year',
   ],
   pursuingPhd: ['pursuing phd', 'pursuing ph.d.', 'pursuing ph.d', 'phd pursuing', 'ph.d pursuing', 'pursuing'],
+  promotionLetterCount: ['promotion letters', 'promotion letter count', 'no of promotion letters', 'promotions'],
   id: [],
 };
 
@@ -412,6 +413,11 @@ export async function parseFacultyExcel(file: File): Promise<ParseResult> {
         case 'pursuingPhd':
           rec.pursuingPhd = ['y', 'yes', 'true', '1', 'pursuing'].includes(String(cell ?? '').trim().toLowerCase());
           break;
+        case 'promotionLetterCount': {
+          const n = parseInt(String(cell ?? '').trim(), 10);
+          if (!isNaN(n) && n >= 0) rec.promotionLetterCount = n;
+          break;
+        }
         default:
           (rec[key] as string) = String(cell ?? '').trim();
       }

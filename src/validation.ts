@@ -19,6 +19,7 @@ export const emptyRecord: FacultyRecord = {
   currentlyAssociated: 'Y',
   dateOfLeaving: '',
   pursuingPhd: false,
+  promotionLetterCount: 0,
 };
 
 export const PAN_REGEX = /^[A-Z]{5}[0-9]{4}[A-Z]$/;

@@ -1,14 +1,19 @@
 import Dexie, { type Table } from 'dexie';
-import type { FacultyRecord } from './types';
+import type { FacultyDocument, FacultyRecord } from './types';
 
 export class FacultyDatabase extends Dexie {
   faculty!: Table<FacultyRecord, number>;
+  documents!: Table<FacultyDocument, number>;
 
   constructor() {
     super('FacultyRegisterDB');
     this.version(1).stores({
       // ++id = auto-increment primary key; other fields indexed for search/filter
       faculty: '++id, alliedDepartment, facultyName, panNo, associationNature, currentlyAssociated',
+    });
+    this.version(2).stores({
+      faculty: '++id, alliedDepartment, facultyName, panNo, associationNature, currentlyAssociated',
+      documents: '++id, facultyId, docKey, [facultyId+docKey]',
     });
   }
 }
@@ -61,4 +66,3 @@ export async function sanitizeFacultyDatabase(): Promise<void> {
     console.error('Failed to sanitize faculty database:', err);
   }
 }
-
