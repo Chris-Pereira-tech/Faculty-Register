@@ -4,10 +4,15 @@ import type { AssociationNature, FacultyDocument, FacultyRecord } from '../types
 import { db } from '../db';
 import { exportToExcel } from '../export';
 import { printRecords } from '../print';
-import { normalizeDepartment } from '../departmentUtils';
 import { normalizeDesignation } from '../designationUtils';
-import { formatDegree, isPhdDegree } from '../degreeUtils';
-import { getAcademicYearBounds, wasOnStaffDuringAcademicYear } from '../dateUtils';
+import { formatDegree } from '../degreeUtils';
+import { getAcademicYearBounds } from '../dateUtils';
+import {
+  filterFacultyRecords,
+  getAcademicYearOptions,
+  getDepartmentOptions,
+  getDesignationOptions,
+} from '../filterUtils';
 import { computeDocumentSummary, deleteDocumentsForFaculty } from '../documentUtils';
 import StatusStamp from './StatusStamp';
 import FacultyProfileDialog from './FacultyProfileDialog';
@@ -184,45 +189,14 @@ export default function FacultyTable({
   }, [columnOrder]);
 
   const filtered = useMemo(() => {
-    let rows = records;
-    if (natureFilter === 'Regular') rows = rows.filter((r) => r.associationNature === 'Regular');
-    if (natureFilter === 'Contract / Ad hoc') {
-      // Bucket anything not Regular — covers the merged value going
-      // forward and any legacy separate 'Contract'/'Ad hoc' records.
-      rows = rows.filter((r) => r.associationNature !== 'Regular');
-    }
-    if (activeFilter !== 'All') rows = rows.filter((r) => r.currentlyAssociated === activeFilter);
-    if (departmentFilter !== 'All') {
-      rows = rows.filter((r) => normalizeDepartment(r.alliedDepartment) === departmentFilter);
-    }
-    if (designationFilter !== 'All') {
-      if (designationFilter === 'Unspecified') {
-        rows = rows.filter((r) => !normalizeDesignation(r.presentDesignation));
-      } else {
-        rows = rows.filter((r) => normalizeDesignation(r.presentDesignation) === designationFilter);
-      }
-    }
-    if (academicYearFilter !== 'All') {
-      const startYear = Number(academicYearFilter);
-      rows = rows.filter((r) => wasOnStaffDuringAcademicYear(r, startYear));
-    }
-    if (query.trim()) {
-      const q = query.trim().toLowerCase();
-      const qIsPhd = q === 'phd' || q === 'ph.d' || q === 'ph.d.' || q === 'doctorate';
-      const qIsPursuing = q === 'pursuing' || q.includes('pursuing');
-      rows = rows.filter(
-        (r) =>
-          r.facultyName.toLowerCase().includes(q) ||
-          r.alliedDepartment.toLowerCase().includes(q) ||
-          r.panNo.toLowerCase().includes(q) ||
-          (qIsPhd
-            ? isPhdDegree(r.highestDegree)
-            : qIsPursuing
-            ? (Boolean(r.pursuingPhd) || r.highestDegree.toLowerCase().includes('pursuing'))
-            : r.highestDegree.toLowerCase().includes(q)) ||
-          normalizeDesignation(r.presentDesignation).toLowerCase().includes(q)
-      );
-    }
+    const rows = filterFacultyRecords(records, {
+      query,
+      natureFilter,
+      activeFilter,
+      departmentFilter,
+      designationFilter,
+      academicYearFilter,
+    });
     const sorted = [...rows].sort((a, b) => {
       const av = (a[sortKey] ?? '').toString().toLowerCase();
       const bv = (b[sortKey] ?? '').toString().toLowerCase();
@@ -243,40 +217,9 @@ export default function FacultyTable({
     sortAsc,
   ]);
 
-  // Academic years to offer in the filter: from the earliest join date on
-  // record through one year ahead of the current year, newest first.
-  const academicYearOptions = useMemo(() => {
-    const currentCalendarYear = new Date().getFullYear();
-    let earliest = currentCalendarYear;
-    records.forEach((r) => {
-      if (r.dateOfJoiningInstitution) {
-        const y = Number(r.dateOfJoiningInstitution.slice(0, 4));
-        if (!isNaN(y) && y < earliest) earliest = y;
-      }
-    });
-    const latest = currentCalendarYear + 1;
-    const years: number[] = [];
-    for (let y = latest; y >= earliest; y--) years.push(y);
-    return years.map((y) => ({ value: String(y), label: getAcademicYearBounds(y).label }));
-  }, [records]);
-
-  const departmentOptions = useMemo(() => {
-    const set = new Set(records.map((r) => normalizeDepartment(r.alliedDepartment)).filter(Boolean));
-    return [...set].sort((a, b) => a.localeCompare(b));
-  }, [records]);
-
-  const designationOptions = useMemo(() => {
-    const set = new Set<string>();
-    let hasUnspecified = false;
-    for (const r of records) {
-      const norm = normalizeDesignation(r.presentDesignation);
-      if (norm) set.add(norm);
-      else hasUnspecified = true;
-    }
-    const list = [...set].sort((a, b) => a.localeCompare(b));
-    if (hasUnspecified) list.push('Unspecified');
-    return list;
-  }, [records]);
+  const academicYearOptions = useMemo(() => getAcademicYearOptions(records), [records]);
+  const departmentOptions = useMemo(() => getDepartmentOptions(records), [records]);
+  const designationOptions = useMemo(() => getDesignationOptions(records), [records]);
 
   // Reset a filter if its selected value no longer exists in the data
   useEffect(() => {
