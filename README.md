@@ -53,8 +53,14 @@ Then open the printed local URL (usually `http://localhost:5173`).
   (remembered on this device, with a "Reset column order" button). Edit or
   delete any row, or select multiple rows with the checkboxes for bulk
   delete.
-- **Faculty Documents & Profile Panel** — each faculty member has a dedicated
-  **Documents** tab (when adding or editing a record) and a clickable profile
+- **Documents** — a dedicated top-level **Documents** tab (beside **Import
+  from Excel**) displaying every faculty member with search and register
+  filters (Department, Designation, Association, Status, Academic Year, and
+  Document Completion status). Each row displays the faculty name and how many
+  documents have been submitted, and expands inline to check, attach, link, or
+  view all documents.
+- **Faculty Documents & Profile Panel** — each faculty member also has a
+  **Documents** tab when adding or editing a record and a clickable profile
   dialog in **View register** with a **View Documents** option. Tracks
   Concol / University Approval Certificate, PAN Card, Aadhaar Card, B.E.
   Passing Marksheet / Certificate, M.E. Passing Marksheet / Certificate, Joining
