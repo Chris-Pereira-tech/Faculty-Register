@@ -17,6 +17,7 @@ function App() {
   const [unlocked, setUnlocked] = useState(isUnlocked);
   const [tab, setTab] = useState<Tab>('dashboard');
   const [editingRecord, setEditingRecord] = useState<FacultyRecord | null>(null);
+  const [editSubTab, setEditSubTab] = useState<'details' | 'documents'>('details');
   const [theme, toggleTheme] = useTheme();
   const [registerFilters, setRegisterFilters] = useState<{
     department?: string;
@@ -34,13 +35,15 @@ function App() {
     return <LoginGate onUnlock={() => setUnlocked(true)} />;
   }
 
-  function handleEdit(rec: FacultyRecord) {
+  function handleEdit(rec: FacultyRecord, subTab: 'details' | 'documents' = 'details') {
     setEditingRecord(rec);
+    setEditSubTab(subTab);
     setTab('add');
   }
 
   function handleSaved() {
     setEditingRecord(null);
+    setEditSubTab('details');
     setTab('register');
   }
 
@@ -142,6 +145,7 @@ function App() {
           <button
             className={tab === 'add' ? 'active' : ''}
             onClick={() => {
+              setEditSubTab('details');
               setTab('add');
             }}
           >
@@ -181,7 +185,13 @@ function App() {
             initialFilters={registerFilters}
           />
         )}
-        {tab === 'add' && <FacultyForm onSaved={handleSaved} editingRecord={editingRecord} />}
+        {tab === 'add' && (
+          <FacultyForm
+            onSaved={handleSaved}
+            editingRecord={editingRecord}
+            initialSubTab={editSubTab}
+          />
+        )}
         {tab === 'import' && <ImportPanel onImported={() => setTab('register')} />}
       </main>
     </div>
