@@ -6,12 +6,13 @@ import type { FacultyRecord } from './types';
 import { isUnlocked, lock } from './auth';
 import { useTheme } from './theme';
 import Dashboard from './components/Dashboard';
+import DocumentsDirectory from './components/DocumentsDirectory';
 import FacultyForm from './components/FacultyForm';
 import FacultyTable from './components/FacultyTable';
 import ImportPanel from './components/ImportPanel';
 import LoginGate from './components/LoginGate';
 
-type Tab = 'dashboard' | 'register' | 'add' | 'import';
+type Tab = 'dashboard' | 'register' | 'add' | 'import' | 'documents';
 
 function App() {
   const [unlocked, setUnlocked] = useState(isUnlocked);
@@ -171,10 +172,25 @@ function App() {
             </svg>
             Import from Excel
           </button>
+          <button
+            className={tab === 'documents' ? 'active' : ''}
+            onClick={() => {
+              setEditingRecord(null);
+              setTab('documents');
+            }}
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="tab-icon">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+              <polyline points="14 2 14 8 20 8" />
+              <line x1="16" y1="13" x2="8" y2="13" />
+              <line x1="16" y1="17" x2="8" y2="17" />
+            </svg>
+            Documents
+          </button>
         </nav>
       </header>
 
-      <main className={`main ${tab === 'register' || tab === 'import' || tab === 'dashboard' ? 'main--wide' : ''}`}>
+      <main className={`main ${tab === 'register' || tab === 'import' || tab === 'dashboard' || tab === 'documents' ? 'main--wide' : ''}`}>
         {tab === 'dashboard' && (
           <Dashboard records={records} onNavigateToRegister={handleNavigateToRegister} />
         )}
@@ -193,6 +209,9 @@ function App() {
           />
         )}
         {tab === 'import' && <ImportPanel onImported={() => setTab('register')} />}
+        {tab === 'documents' && (
+          <DocumentsDirectory records={records} onEdit={handleEdit} />
+        )}
       </main>
     </div>
   );
