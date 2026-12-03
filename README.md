@@ -53,6 +53,15 @@ Then open the printed local URL (usually `http://localhost:5173`).
   (remembered on this device, with a "Reset column order" button). Edit or
   delete any row, or select multiple rows with the checkboxes for bulk
   delete.
+- **Faculty Documents & Profile Panel** — each faculty member has a dedicated
+  **Documents** tab (when adding or editing a record) and a clickable profile
+  dialog in **View register** with a **View Documents** option. Tracks
+  Concol / University Approval Certificate, PAN Card, Aadhaar Card, B.E.
+  Passing Marksheet / Certificate, M.E. Passing Marksheet / Certificate, Joining
+  Letter, and Promotion Letters (configurable count per person). Supports both
+  local file uploads stored in IndexedDB and external URL links, clearly marks
+  each item as **Submitted** or **Not Submitted**, and includes an inline
+  document preview viewer for PDFs and images.
 - **Import from Excel** — drag and drop (or browse to) an `.xlsx`/`.xls` file.
   Column headers are matched against the register's field names (exports from
   this app match automatically; close variants like "Department" or "PAN"
