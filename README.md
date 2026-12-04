@@ -57,8 +57,10 @@ Then open the printed local URL (usually `http://localhost:5173`).
   from Excel**) displaying every faculty member with search and register
   filters (Department, Designation, Association, Status, Academic Year, and
   Document Completion status). Each row displays the faculty name and how many
-  documents have been submitted, and expands inline to check, attach, link, or
-  view all documents.
+  documents have been submitted, expands inline to check, attach, link, or
+  view all documents, and provides a **Preview PDF** button that compiles all
+  submitted documents (PDFs, images, and links) in order into a single labelled
+  PDF dossier with a cover index.
 - **Faculty Documents & Profile Panel** — each faculty member also has a
   **Documents** tab when adding or editing a record and a clickable profile
   dialog in **View register** with a **View Documents** option. Tracks
