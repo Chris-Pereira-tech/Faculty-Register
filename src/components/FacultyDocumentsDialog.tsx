@@ -16,12 +16,14 @@ import DocumentPreviewPane from './DocumentPreviewPane';
 
 interface FacultyDocumentsDialogProps {
   record: FacultyRecord | null;
+  hasParentProfile?: boolean;
   onClose: () => void;
   onOpenEditTab: (rec: FacultyRecord) => void;
 }
 
 export default function FacultyDocumentsDialog({
   record,
+  hasParentProfile = false,
   onClose,
   onOpenEditTab,
 }: FacultyDocumentsDialogProps) {
@@ -61,54 +63,57 @@ export default function FacultyDocumentsDialog({
   const facultyId = activeRecord.id;
 
   return (
-    <ModalDialog
-      open={Boolean(activeRecord)}
-      onClose={handleClose}
-      ariaLabelledBy="docsDialogTitle"
-      className="modal-dialog--docs"
-    >
-      <div className="modal-shell">
-        <div className="modal-header">
-          <div>
-            <div className="modal-header__meta">
-              <span>{activeRecord.alliedDepartment || 'Department Unspecified'}</span>
-              <span>·</span>
-              <span>{normalizeDesignation(activeRecord.presentDesignation) || 'Designation Unspecified'}</span>
+    <>
+      <ModalDialog
+        open={Boolean(activeRecord)}
+        onClose={handleClose}
+        ariaLabelledBy="docsDialogTitle"
+        className="modal-dialog--docs"
+      >
+        <div className="modal-shell">
+          <div className="modal-header">
+            <div>
+              <div className="modal-header__meta">
+                <span>{activeRecord.alliedDepartment || 'Department Unspecified'}</span>
+                <span>·</span>
+                <span>{normalizeDesignation(activeRecord.presentDesignation) || 'Designation Unspecified'}</span>
+              </div>
+              <h1 id="docsDialogTitle" className="modal-title">
+                {activeRecord.facultyName} — Documents
+              </h1>
             </div>
-            <h1 id="docsDialogTitle" className="modal-title">
-              {activeRecord.facultyName} — Documents
-            </h1>
+            <div className="modal-header__actions">
+              {hasParentProfile && (
+                <button
+                  type="button"
+                  className="btn btn--ghost btn--compact"
+                  onClick={handleClose}
+                >
+                  ← Back to Profile
+                </button>
+              )}
+              <button
+                type="button"
+                className="btn btn--ghost btn--compact"
+                onClick={() => {
+                  setPreviewDoc(null);
+                  onOpenEditTab(activeRecord);
+                }}
+              >
+                Open in Form Tab
+              </button>
+              <button
+                type="button"
+                className="modal-close-btn"
+                onClick={handleClose}
+                aria-label="Close documents panel"
+              >
+                ✕
+              </button>
+            </div>
           </div>
-          <div className="modal-header__actions">
-            <button
-              type="button"
-              className="btn btn--ghost btn--compact"
-              onClick={() => {
-                setPreviewDoc(null);
-                onOpenEditTab(activeRecord);
-              }}
-            >
-              Open in Form Tab
-            </button>
-            <button
-              type="button"
-              className="modal-close-btn"
-              onClick={handleClose}
-              aria-label="Close documents panel"
-            >
-              ✕
-            </button>
-          </div>
-        </div>
 
-        <div className="modal-body modal-body--scroll">
-          {previewDoc ? (
-            <DocumentPreviewPane
-              doc={previewDoc}
-              onBack={() => setPreviewDoc(null)}
-              backLabel="← Back to Checklist"
-            />
-          ) : (
+          <div className="modal-body modal-body--scroll">
             <PersonDocumentsSection
               docs={docs}
               promotionCount={activeRecord.promotionLetterCount ?? 0}
@@ -120,24 +125,67 @@ export default function FacultyDocumentsDialog({
               onViewDocument={(doc) => setPreviewDoc(doc)}
               showStatusFilter
             />
-          )}
-        </div>
+          </div>
 
-        <div className="modal-footer">
-          {previewDoc ? (
-            <button type="button" className="btn btn--ghost" onClick={() => setPreviewDoc(null)}>
-              ← Back to Checklist
-            </button>
-          ) : (
+          <div className="modal-footer">
             <span className="hint">
               Uploaded files and links are stored locally in your browser register.
             </span>
-          )}
-          <button type="button" className="btn" onClick={handleClose}>
-            Done
-          </button>
+            <div style={{ display: 'flex', gap: 10 }}>
+              {hasParentProfile && (
+                <button type="button" className="btn btn--ghost" onClick={handleClose}>
+                  ← Back to Profile
+                </button>
+              )}
+              <button type="button" className="btn" onClick={handleClose}>
+                Close
+              </button>
+            </div>
+          </div>
         </div>
-      </div>
-    </ModalDialog>
+      </ModalDialog>
+
+      <ModalDialog
+        open={Boolean(previewDoc)}
+        onClose={() => setPreviewDoc(null)}
+        ariaLabelledBy="docsPreviewTitle"
+        className="modal-dialog--docs"
+      >
+        {previewDoc && (
+          <div className="modal-shell">
+            <div className="modal-header">
+              <div>
+                <h1 id="docsPreviewTitle" className="modal-title">
+                  {previewDoc.title}
+                </h1>
+              </div>
+              <button
+                type="button"
+                className="modal-close-btn"
+                onClick={() => setPreviewDoc(null)}
+                aria-label="Close document preview"
+              >
+                ✕
+              </button>
+            </div>
+            <div className="modal-body modal-body--scroll">
+              <DocumentPreviewPane
+                doc={previewDoc}
+                onBack={() => setPreviewDoc(null)}
+                backLabel="← Back to Checklist"
+              />
+            </div>
+            <div className="modal-footer">
+              <button type="button" className="btn btn--ghost" onClick={() => setPreviewDoc(null)}>
+                ← Back to Documents
+              </button>
+              <button type="button" className="btn" onClick={() => setPreviewDoc(null)}>
+                Close
+              </button>
+            </div>
+          </div>
+        )}
+      </ModalDialog>
+    </>
   );
 }
