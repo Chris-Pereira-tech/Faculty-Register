@@ -23,9 +23,14 @@ import {
   upsertPromotionDocument,
   upsertSingleDocument,
 } from '../documentUtils';
+import { buildFacultyDossierPdf, type DossierPdfResult } from '../pdfDossier';
 import PersonDocumentsSection from './PersonDocumentsSection';
 import ModalDialog from './ModalDialog';
 import DocumentPreviewPane from './DocumentPreviewPane';
+
+interface CombinedPreviewState extends DossierPdfResult {
+  facultyName: string;
+}
 
 type DocCompletionFilter = 'all' | 'complete' | 'missing' | 'none';
 
@@ -45,6 +50,28 @@ export default function DocumentsDirectory({
   const [docStatusFilter, setDocStatusFilter] = useState<DocCompletionFilter>('all');
   const [openIds, setOpenIds] = useState<Set<number>>(new Set());
   const [previewDoc, setPreviewDoc] = useState<FacultyDocument | DraftFacultyDocument | null>(null);
+  const [compilingId, setCompilingId] = useState<number | null>(null);
+  const [dossierPreview, setDossierPreview] = useState<CombinedPreviewState | null>(null);
+  const [dossierError, setDossierError] = useState('');
+
+  async function handlePreviewCombinedPdf(rec: FacultyRecord, docs: FacultyDocument[]) {
+    if (rec.id == null) return;
+    setCompilingId(rec.id);
+    setDossierError('');
+    try {
+      const result = await buildFacultyDossierPdf(rec, docs);
+      setDossierPreview({
+        ...result,
+        facultyName: rec.facultyName,
+      });
+    } catch (err) {
+      setDossierError(
+        err instanceof Error ? `Failed to build PDF: ${err.message}` : 'Failed to build combined PDF.'
+      );
+    } finally {
+      setCompilingId(null);
+    }
+  }
 
   const rawAllDocs = useLiveQuery(
     async (): Promise<FacultyDocument[]> => db.documents.toArray(),
@@ -366,6 +393,14 @@ export default function DocumentsDirectory({
         </div>
 
         {/* Expandable Person Accordion List */}
+        {dossierError && (
+          <div className="docs-dossier-error" role="alert">
+            <span>{dossierError}</span>
+            <button type="button" className="icon-btn" onClick={() => setDossierError('')}>
+              Dismiss
+            </button>
+          </div>
+        )}
         <section className="docs-accordion-list" aria-label="Faculty document checklists">
           {matchingRecords.length === 0 ? (
             <div className="empty-state" style={{ padding: '44px 16px' }}>
@@ -392,65 +427,92 @@ export default function DocumentsDirectory({
                   : 'doc-count-pill--partial';
 
               return (
-                <details
-                  key={facultyId ?? rec.facultyName}
-                  className="docs-person-item"
-                  open={isOpen}
-                  onToggle={(e) => handleItemToggle(facultyId, e.currentTarget.open)}
-                >
-                  <summary className="docs-person-summary">
-                    <span className="docs-person-summary__identity">
-                      <span className="docs-person-name">{rec.facultyName}</span>
-                      <span className="docs-person-meta">
-                        {normalizeDepartment(rec.alliedDepartment) || 'Unspecified Department'}
-                        {' · '}
-                        {normalizeDesignation(rec.presentDesignation) || 'Unspecified Designation'}
+                <div key={facultyId ?? rec.facultyName} className="docs-person-item-wrap">
+                  <details
+                    className="docs-person-item"
+                    open={isOpen}
+                    onToggle={(e) => handleItemToggle(facultyId, e.currentTarget.open)}
+                  >
+                    <summary className="docs-person-summary">
+                      <span className="docs-person-summary__identity">
+                        <span className="docs-person-name">{rec.facultyName}</span>
+                        <span className="docs-person-meta">
+                          {normalizeDepartment(rec.alliedDepartment) || 'Unspecified Department'}
+                          {' · '}
+                          {normalizeDesignation(rec.presentDesignation) || 'Unspecified Designation'}
+                        </span>
                       </span>
-                    </span>
 
-                    <span className="docs-person-summary__right">
-                      <span className={`status-pill ${rec.currentlyAssociated === 'N' ? 'status-pill--left' : 'status-pill--active'}`}>
-                        {rec.currentlyAssociated === 'Y' ? 'Active' : 'Left'}
+                      <span className="docs-person-summary__right">
+                        <span className={`status-pill ${rec.currentlyAssociated === 'N' ? 'status-pill--left' : 'status-pill--active'}`}>
+                          {rec.currentlyAssociated === 'Y' ? 'Active' : 'Left'}
+                        </span>
+                        <span className={`doc-count-pill ${badgeTone}`}>
+                          <strong>{summary.totalSubmitted} / {summary.totalExpected}</strong> docs submitted
+                        </span>
                       </span>
-                      <span className={`doc-count-pill ${badgeTone}`}>
-                        <strong>{summary.totalSubmitted} / {summary.totalExpected}</strong> docs submitted
-                      </span>
-                    </span>
-                  </summary>
+                    </summary>
 
-                  <div className="docs-person-body">
-                    {isOpen && facultyId != null && (
-                      <>
-                        <div className="docs-person-body__bar">
-                          <span className="hint">
-                            Core certificates: <strong>{summary.coreSubmitted}/{summary.coreTotal}</strong>
-                            {' · '}
-                            Promotion letters: <strong>{summary.promotionSubmitted}/{summary.promotionExpected}</strong>
-                          </span>
-                          <button
-                            type="button"
-                            className="btn btn--ghost btn--compact"
-                            onClick={() => onEdit(rec, 'details')}
-                          >
-                            Edit Profile Details
-                          </button>
-                        </div>
+                    <div className="docs-person-body">
+                      {isOpen && facultyId != null && (
+                        <>
+                          <div className="docs-person-body__bar">
+                            <span className="hint">
+                              Core certificates: <strong>{summary.coreSubmitted}/{summary.coreTotal}</strong>
+                              {' · '}
+                              Promotion letters: <strong>{summary.promotionSubmitted}/{summary.promotionExpected}</strong>
+                            </span>
+                            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                              <button
+                                type="button"
+                                className="btn btn--compact"
+                                disabled={summary.totalSubmitted === 0 || compilingId === facultyId}
+                                onClick={() => handlePreviewCombinedPdf(rec, docs)}
+                              >
+                                {compilingId === facultyId
+                                  ? 'Preparing PDF…'
+                                  : `Preview Combined PDF (${summary.totalSubmitted})`}
+                              </button>
+                              <button
+                                type="button"
+                                className="btn btn--ghost btn--compact"
+                                onClick={() => onEdit(rec, 'details')}
+                              >
+                                Edit Profile Details
+                              </button>
+                            </div>
+                          </div>
 
-                        <PersonDocumentsSection
-                          docs={docs}
-                          promotionCount={rec.promotionLetterCount ?? 0}
-                          onPromotionCountChange={(count) => updateFacultyPromotionCount(rec, count)}
-                          onSaveSingle={(docKey, payload) => upsertSingleDocument(facultyId, docKey, payload)}
-                          onRemoveSingle={(docKey) => deleteSingleDocument(facultyId, docKey)}
-                          onSavePromotion={(index, payload) => upsertPromotionDocument(facultyId, index, payload)}
-                          onRemovePromotion={(index) => deletePromotionDocument(facultyId, index)}
-                          onViewDocument={(doc) => setPreviewDoc(doc)}
-                          showStatusFilter
-                        />
-                      </>
-                    )}
-                  </div>
-                </details>
+                          <PersonDocumentsSection
+                            docs={docs}
+                            promotionCount={rec.promotionLetterCount ?? 0}
+                            onPromotionCountChange={(count) => updateFacultyPromotionCount(rec, count)}
+                            onSaveSingle={(docKey, payload) => upsertSingleDocument(facultyId, docKey, payload)}
+                            onRemoveSingle={(docKey) => deleteSingleDocument(facultyId, docKey)}
+                            onSavePromotion={(index, payload) => upsertPromotionDocument(facultyId, index, payload)}
+                            onRemovePromotion={(index) => deletePromotionDocument(facultyId, index)}
+                            onViewDocument={(doc) => setPreviewDoc(doc)}
+                            showStatusFilter
+                          />
+                        </>
+                      )}
+                    </div>
+                  </details>
+
+                  <button
+                    type="button"
+                    className="btn btn--compact docs-row-preview-btn"
+                    disabled={summary.totalSubmitted === 0 || compilingId === facultyId}
+                    onClick={() => handlePreviewCombinedPdf(rec, docs)}
+                    title={
+                      summary.totalSubmitted === 0
+                        ? 'No submitted documents to preview'
+                        : `Preview all ${summary.totalSubmitted} submitted documents as one labelled PDF`
+                    }
+                  >
+                    {compilingId === facultyId ? 'Preparing…' : 'Preview PDF'}
+                  </button>
+                </div>
               );
             })
           )}
@@ -482,6 +544,65 @@ export default function DocumentsDirectory({
             </div>
             <div className="modal-body modal-body--scroll">
               <DocumentPreviewPane doc={previewDoc} />
+            </div>
+            <div className="modal-footer">
+              <span className="hint">Individual document preview</span>
+              <button type="button" className="btn" onClick={() => setPreviewDoc(null)}>
+                Close
+              </button>
+            </div>
+          </div>
+        )}
+      </ModalDialog>
+
+      <ModalDialog
+        open={Boolean(dossierPreview)}
+        onClose={() => setDossierPreview(null)}
+        ariaLabelledBy="dossierPreviewTitle"
+        className="modal-dialog--docs"
+      >
+        {dossierPreview && (
+          <div className="modal-shell">
+            <div className="modal-header">
+              <div>
+                <div className="modal-header__meta">
+                  <span>{dossierPreview.submittedCount} submitted documents</span>
+                  <span>·</span>
+                  <span>{dossierPreview.pageCount} pages (ordered &amp; labelled)</span>
+                </div>
+                <h1 id="dossierPreviewTitle" className="modal-title">
+                  {dossierPreview.facultyName} — Combined Documents PDF
+                </h1>
+              </div>
+              <button
+                type="button"
+                className="modal-close-btn"
+                onClick={() => setDossierPreview(null)}
+                aria-label="Close combined PDF preview"
+              >
+                ✕
+              </button>
+            </div>
+            <div className="modal-body modal-body--scroll">
+              <DocumentPreviewPane
+                doc={{
+                  docKey: 'concol_approval',
+                  title: `${dossierPreview.facultyName} — Documents Dossier`,
+                  fileData: dossierPreview.blob,
+                  fileName: dossierPreview.fileName,
+                  mimeType: 'application/pdf',
+                  fileSize: dossierPreview.blob.size,
+                  updatedAt: new Date().toISOString(),
+                }}
+              />
+            </div>
+            <div className="modal-footer">
+              <span className="hint">
+                Cover index + all submitted certificates &amp; promotion letters in order.
+              </span>
+              <button type="button" className="btn" onClick={() => setDossierPreview(null)}>
+                Close
+              </button>
             </div>
           </div>
         )}
