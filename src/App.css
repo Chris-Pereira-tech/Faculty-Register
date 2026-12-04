@@ -2426,6 +2426,37 @@ dialog.modal-dialog::backdrop {
   padding: 18px 22px 24px;
 }
 
+.docs-dossier-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 14px 22px 0;
+  padding: 10px 14px;
+  border-radius: 6px;
+  background: var(--rust-soft);
+  color: var(--rust);
+  border: 1px solid var(--rust);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.docs-person-item-wrap {
+  position: relative;
+}
+
+.docs-row-preview-btn {
+  position: absolute;
+  top: 13px;
+  right: 16px;
+  z-index: 1;
+}
+
+.docs-row-preview-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 .docs-person-item {
   border: 1px solid var(--line);
   border-radius: 8px;
@@ -2446,10 +2477,24 @@ dialog.modal-dialog::backdrop {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 15px 18px;
+  padding: 15px 150px 15px 18px;
   cursor: pointer;
   user-select: none;
   transition: background 0.15s ease;
+}
+
+@media (max-width: 720px) {
+  .docs-person-summary {
+    padding: 15px 16px;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .docs-row-preview-btn {
+    position: static;
+    width: 100%;
+    margin-top: 6px;
+  }
 }
 
 .docs-person-summary::-webkit-details-marker {
