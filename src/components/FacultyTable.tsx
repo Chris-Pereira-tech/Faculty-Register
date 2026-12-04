@@ -665,7 +665,6 @@ export default function FacultyTable({
 
       <FacultyDocumentsDialog
         record={docsRecord}
-        hasParentProfile={Boolean(profileRecord)}
         onClose={() => setDocsRecord(null)}
         onOpenEditTab={(rec) => {
           setDocsRecord(null);

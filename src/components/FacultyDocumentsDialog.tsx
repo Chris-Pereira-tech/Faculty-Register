@@ -16,14 +16,12 @@ import DocumentPreviewPane from './DocumentPreviewPane';
 
 interface FacultyDocumentsDialogProps {
   record: FacultyRecord | null;
-  hasParentProfile?: boolean;
   onClose: () => void;
   onOpenEditTab: (rec: FacultyRecord) => void;
 }
 
 export default function FacultyDocumentsDialog({
   record,
-  hasParentProfile = false,
   onClose,
   onOpenEditTab,
 }: FacultyDocumentsDialogProps) {
@@ -122,16 +120,9 @@ export default function FacultyDocumentsDialog({
             <span className="hint">
               Uploaded files and links are stored locally in your browser register.
             </span>
-            <div style={{ display: 'flex', gap: 10 }}>
-              {hasParentProfile && (
-                <button type="button" className="btn btn--ghost" onClick={handleClose}>
-                  ← Back to Profile
-                </button>
-              )}
-              <button type="button" className="btn" onClick={handleClose}>
-                Close
-              </button>
-            </div>
+            <button type="button" className="btn" onClick={handleClose}>
+              Close
+            </button>
           </div>
         </div>
       </ModalDialog>
