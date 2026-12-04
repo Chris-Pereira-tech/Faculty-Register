@@ -654,10 +654,10 @@ export default function FacultyTable({
         record={profileRecord}
         onClose={() => setProfileRecord(null)}
         onViewDocuments={(rec) => {
-          setProfileRecord(null);
           setDocsRecord(rec);
         }}
         onEditProfile={(rec, subTab) => {
+          setDocsRecord(null);
           setProfileRecord(null);
           onEdit(rec, subTab);
         }}
@@ -665,9 +665,11 @@ export default function FacultyTable({
 
       <FacultyDocumentsDialog
         record={docsRecord}
+        hasParentProfile={Boolean(profileRecord)}
         onClose={() => setDocsRecord(null)}
         onOpenEditTab={(rec) => {
           setDocsRecord(null);
+          setProfileRecord(null);
           onEdit(rec, 'documents');
         }}
       />
