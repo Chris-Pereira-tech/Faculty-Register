@@ -1803,7 +1803,7 @@ dialog.modal-dialog:modal {
 dialog.modal-dialog::backdrop {
   overflow: hidden;
   overscroll-behavior: contain;
-  background: rgba(15, 23, 42, 0.55);
+  background: rgba(15, 23, 42, 0.45);
   backdrop-filter: blur(3px);
 }
 
