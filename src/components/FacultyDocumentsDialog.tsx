@@ -83,15 +83,6 @@ export default function FacultyDocumentsDialog({
               </h1>
             </div>
             <div className="modal-header__actions">
-              {hasParentProfile && (
-                <button
-                  type="button"
-                  className="btn btn--ghost btn--compact"
-                  onClick={handleClose}
-                >
-                  ← Back to Profile
-                </button>
-              )}
               <button
                 type="button"
                 className="btn btn--ghost btn--compact"
